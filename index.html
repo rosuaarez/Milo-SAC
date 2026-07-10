@@ -1,0 +1,1118 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Validación de los Flujos de Refinanciamiento en SAC — Banco Azteca</title>
+<meta name="description" content="Investigación con Usuarios Sintéticos — Validación de los Flujos de Refinanciamiento en SAC." />
+
+<!-- Tipografía: Satoshi vía Fontshare (única fuente permitida) -->
+<link rel="preconnect" href="https://api.fontshare.com" />
+<link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=satoshi@300,400,500,700,900&display=swap" />
+
+<style>
+  /* ==========================================================================
+     TOKENS DE MARCA — no agregar colores fuera de esta paleta
+     ========================================================================== */
+  :root {
+    --verde: #76BC21;
+    --amarillo: #FFD200;
+    --negro: #111111;
+    --blanco: #FFFFFF;
+    --gris: #F6F6F6;
+
+    --verde-15: rgba(118, 188, 33, 0.15);
+    --verde-30: rgba(118, 188, 33, 0.3);
+    --negro-40: rgba(17, 17, 17, 0.4);
+    --negro-08: rgba(17, 17, 17, 0.08);
+    --blanco-40: rgba(255, 255, 255, 0.4);
+    --blanco-10: rgba(255, 255, 255, 0.1);
+
+    --font: 'Satoshi', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+
+    /* escala tipográfica editorial — tamaños grandes, jerarquía marcada */
+    --size-hero: clamp(2.8rem, 8.5vw, 8rem);
+    --size-xl: clamp(2.2rem, 5.5vw, 4.6rem);
+    --size-lg: clamp(1.6rem, 3.4vw, 2.6rem);
+    --size-md: clamp(1.15rem, 2vw, 1.5rem);
+    --size-body: clamp(1rem, 1.1vw, 1.15rem);
+    --size-small: 0.8rem;
+
+    --gutter: clamp(1.5rem, 6vw, 7rem);
+    --section-pad: clamp(5rem, 13vw, 10rem);
+    --max-w: 1360px;
+  }
+
+  /* ==========================================================================
+     RESET — el contenido SIEMPRE parte de un estado visible
+     ========================================================================== */
+  *, *::before, *::after { box-sizing: border-box; }
+  html { scroll-behavior: auto; }
+  body {
+    margin: 0;
+    font-family: var(--font);
+    background: var(--blanco);
+    color: var(--negro);
+    font-size: var(--size-body);
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+  img { max-width: 100%; display: block; }
+  h1, h2, h3, p, dl, dd { margin: 0; }
+  a { color: inherit; }
+  ::selection { background: var(--verde); color: var(--negro); }
+  :focus-visible { outline: 3px solid var(--amarillo); outline-offset: 3px; }
+
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0;
+  }
+
+  /* ==========================================================================
+     CHROME — barra de progreso + indicador de sección
+     Ambos parten visibles; JS solo actualiza sus valores.
+     ========================================================================== */
+  .progress-bar {
+    position: fixed; top: 0; left: 0; width: 100%; height: 3px;
+    background: var(--negro-08); z-index: 300;
+  }
+  .progress-bar__fill {
+    height: 100%; width: 0%; background: var(--verde);
+  }
+
+  .nav {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 300;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 1.3rem clamp(1.2rem, 4vw, 2.5rem);
+    font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase;
+    font-weight: 700;
+    pointer-events: none;
+  }
+  .nav span { pointer-events: auto; }
+  .nav__mark { color: var(--negro); }
+  .nav__count { color: var(--negro); opacity: 0.55; }
+  body.on-dark .nav__mark,
+  body.on-dark .nav__count { color: var(--blanco); }
+  body.on-dark .nav__count { opacity: 0.5; }
+
+  /* ==========================================================================
+     UTILIDADES TIPOGRÁFICAS
+     ========================================================================== */
+  .eyebrow {
+    display: inline-flex; align-items: center; gap: 0.6em;
+    font-size: var(--size-small); font-weight: 700;
+    letter-spacing: 0.12em; text-transform: uppercase;
+    color: var(--verde);
+  }
+  .eyebrow::before {
+    content: ''; width: 7px; height: 7px; border-radius: 50%;
+    background: currentColor; flex-shrink: 0;
+  }
+  body.on-dark .eyebrow { color: var(--amarillo); }
+
+  .placeholder-note {
+    display: inline-block;
+    margin-top: 0.9rem;
+    font-size: 0.78rem;
+    font-weight: 500;
+    color: var(--negro-40);
+    border: 1px dashed var(--negro-08);
+    border-radius: 8px;
+    padding: 0.5em 0.8em;
+  }
+  body.on-dark .placeholder-note { color: var(--blanco-40); border-color: var(--blanco-10); }
+
+  /* ==========================================================================
+     LAYOUT GENERAL DE SECCIÓN
+     ========================================================================== */
+  section { position: relative; width: 100%; }
+  .section-inner {
+    max-width: var(--max-w); margin: 0 auto;
+    padding: var(--section-pad) var(--gutter);
+  }
+  .on-dark { background: var(--negro); color: var(--blanco); }
+  .on-light { background: var(--blanco); color: var(--negro); }
+  .on-tint { background: var(--gris); color: var(--negro); }
+
+  [data-reveal] { will-change: transform; }
+
+  /* ==========================================================================
+     1. HERO
+     ========================================================================== */
+  .hero {
+    min-height: 100svh;
+    background: var(--negro);
+    color: var(--blanco);
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    position: relative;
+    overflow: hidden;
+    padding-top: 6rem;
+  }
+  /* fondo editorial: bloques de color de marca, sin imágenes ni video */
+  .hero__field {
+    position: absolute; inset: 0; z-index: 0;
+  }
+  .hero__field .blob {
+    position: absolute; border-radius: 50%; filter: blur(60px);
+  }
+  .hero__field .blob--verde {
+    width: 46vw; height: 46vw; background: var(--verde-30);
+    top: -10%; right: -8%;
+  }
+  .hero__field .blob--amarillo {
+    width: 32vw; height: 32vw; background: rgba(255,210,0,0.18);
+    bottom: -5%; left: -6%;
+  }
+
+  .hero__content {
+    position: relative; z-index: 1;
+    max-width: var(--max-w); margin: 0 auto; width: 100%;
+    padding: 0 var(--gutter) clamp(3rem, 8vw, 5rem);
+  }
+  .hero__title {
+    font-size: var(--size-hero);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 1;
+    max-width: 16ch;
+    margin-top: 1.4rem;
+  }
+  .hero__title .accent { color: var(--verde); }
+  .hero__subtitle {
+    margin-top: 1.6rem;
+    max-width: 48ch;
+    font-size: var(--size-md);
+    font-weight: 400;
+    color: var(--blanco-40);
+  }
+  .hero__scroll {
+    display: inline-flex; align-items: center; gap: 0.8rem;
+    margin-top: clamp(2.5rem, 6vw, 4rem);
+    font-size: 0.7rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
+    color: var(--blanco-40);
+  }
+  .hero__scroll-dot {
+    width: 6px; height: 6px; border-radius: 50%; background: var(--verde);
+  }
+
+  /* ==========================================================================
+     2. EDITORIAL (Contexto / Objetivo) — asimétrico
+     ========================================================================== */
+  .editorial {
+    display: grid;
+    grid-template-columns: 0.9fr 1.5fr;
+    gap: clamp(2rem, 6vw, 6rem);
+    align-items: start;
+  }
+  .editorial__label h2 {
+    font-size: var(--size-lg); font-weight: 800; letter-spacing: -0.02em;
+    line-height: 1.08; margin-top: 1rem; max-width: 14ch;
+  }
+  .editorial__body p {
+    font-size: var(--size-md); max-width: 44ch; line-height: 1.5;
+  }
+  .editorial__body p + p { margin-top: 1.4rem; }
+  @media (max-width: 900px) { .editorial { grid-template-columns: 1fr; } }
+
+  .objetivo {
+    text-align: center; display: flex; flex-direction: column; align-items: center; gap: 1.6rem;
+  }
+  .objetivo__statement {
+    font-size: var(--size-xl); font-weight: 700; letter-spacing: -0.025em;
+    max-width: 24ch; line-height: 1.1;
+  }
+
+  /* ==========================================================================
+     3. METODOLOGÍA — timeline vertical (secuencia real: sí amerita numeración)
+     ========================================================================== */
+  .metodo { background: var(--negro); color: var(--blanco); }
+  .metodo__intro h2 {
+    font-size: var(--size-xl); font-weight: 800; letter-spacing: -0.02em;
+    max-width: 18ch; margin-top: 1rem;
+  }
+  .timeline { margin-top: clamp(3rem, 7vw, 5rem); }
+  .timeline__track { position: relative; padding-left: clamp(2.2rem, 6vw, 4rem); }
+  .timeline__spine {
+    position: absolute; left: 0; top: 0.5rem; bottom: 0.5rem; width: 1px;
+    background: var(--blanco-10);
+  }
+  .timeline__spine-fill {
+    position: absolute; left: 0; top: 0; width: 100%; height: 0%;
+    background: var(--verde); transform-origin: top;
+  }
+  .timeline__step {
+    position: relative;
+    padding: 2.2rem 0;
+    border-bottom: 1px solid var(--blanco-10);
+    display: grid; grid-template-columns: 1fr 1.6fr; gap: 1.6rem; align-items: center;
+  }
+  .timeline__step:last-child { border-bottom: none; }
+  .timeline__step::before {
+    content: ''; position: absolute;
+    left: calc(-1 * clamp(2.2rem, 6vw, 4rem)); top: 50%; transform: translate(-50%, -50%);
+    width: 11px; height: 11px; border-radius: 50%;
+    background: var(--negro); border: 2px solid var(--blanco-40);
+    transition: border-color .4s, background .4s;
+  }
+  .timeline__step.is-active::before { border-color: var(--verde); background: var(--verde); }
+  .timeline__label {
+    font-size: 0.72rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
+    color: var(--blanco-40);
+  }
+  .timeline__title { font-size: var(--size-md); font-weight: 700; margin-top: 0.3rem; }
+  .timeline__desc { font-size: 1rem; color: var(--blanco-40); max-width: 46ch; }
+  @media (max-width: 760px) { .timeline__step { grid-template-columns: 1fr; gap: 0.5rem; } }
+
+  /* ==========================================================================
+     4. USUARIO SINTÉTICO — ficha
+     ========================================================================== */
+  .ficha { background: var(--gris); }
+  .ficha__grid {
+    display: grid; grid-template-columns: 0.85fr 1.15fr;
+    gap: clamp(2rem, 6vw, 5rem); align-items: center;
+  }
+  .ficha__card {
+    background: var(--negro); color: var(--blanco);
+    border-radius: 24px; padding: clamp(1.8rem, 4vw, 2.8rem);
+  }
+  .ficha__tag {
+    display: inline-block; font-size: 0.68rem; font-weight: 700;
+    letter-spacing: 0.08em; text-transform: uppercase;
+    background: var(--verde); color: var(--negro);
+    padding: 0.3em 0.7em; border-radius: 100px;
+  }
+  .ficha__name { font-size: var(--size-lg); font-weight: 800; margin-top: 0.9rem; }
+  .ficha__role { color: var(--blanco-40); margin-top: 0.3rem; }
+  .ficha__specs {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 1px;
+    background: var(--blanco-10); margin-top: 1.6rem;
+    border-radius: 12px; overflow: hidden;
+  }
+  .ficha__spec { background: var(--negro); padding: 1rem 1.1rem; }
+  .ficha__spec dt { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--blanco-40); }
+  .ficha__spec dd { margin-top: 0.3rem; font-weight: 700; }
+  .ficha__copy h2 { font-size: var(--size-lg); font-weight: 800; letter-spacing: -0.02em; max-width: 16ch; }
+  .ficha__copy p { margin-top: 1.2rem; max-width: 46ch; font-size: var(--size-md); }
+  .ficha__cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-top: 2rem; }
+  .ficha__mini { background: var(--blanco); border-radius: 16px; padding: 1.1rem; border: 1px solid var(--negro-08); }
+  .ficha__mini strong { display: block; font-size: 1.5rem; font-weight: 800; }
+  .ficha__mini span { font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--verde); }
+  .ficha__mini p { font-size: 0.85rem; margin-top: 0.4rem; color: var(--negro-40); }
+  @media (max-width: 900px) {
+    .ficha__grid { grid-template-columns: 1fr; }
+    .ficha__cards { grid-template-columns: 1fr 1fr; }
+  }
+
+  /* ==========================================================================
+     5. ESCENARIOS — marco de sesión + anotaciones
+     ========================================================================== */
+  .escenario { background: var(--negro); color: var(--blanco); }
+  .escenario__head h2 {
+    font-size: var(--size-xl); font-weight: 800; letter-spacing: -0.02em;
+    max-width: 20ch; margin-top: 1rem;
+  }
+  .escenario__head p { margin-top: 1.1rem; max-width: 52ch; color: var(--blanco-40); font-size: var(--size-md); }
+
+  .escenario__frame {
+    position: relative; margin-top: clamp(2.5rem, 6vw, 4rem);
+    width: 100%; aspect-ratio: 16/9; border-radius: 18px; overflow: hidden;
+    background: linear-gradient(160deg, #1c1c1c, #050505);
+    border: 1px solid var(--blanco-10);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .escenario__frame-label {
+    font-size: 0.75rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--blanco-40);
+  }
+  .escenario__chrome {
+    position: absolute; top: 0; left: 0; right: 0;
+    display: flex; gap: 0.4rem; padding: 0.9rem 1.1rem;
+  }
+  .escenario__chrome span { width: 9px; height: 9px; border-radius: 50%; background: var(--blanco-10); }
+  .escenario__chrome span:first-child { background: var(--amarillo); opacity: 0.7; }
+
+  .escenario__annotations {
+    margin-top: 1.6rem;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1rem;
+  }
+  .annotation {
+    background: var(--blanco); color: var(--negro);
+    border-radius: 12px; padding: 1.1rem 1.2rem;
+  }
+  .annotation__tag {
+    display: block; font-size: 0.62rem; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.08em; color: var(--verde); margin-bottom: 0.35rem;
+  }
+  .annotation p { font-size: 0.92rem; font-weight: 600; line-height: 1.35; }
+  @media (max-width: 760px) { .escenario__annotations { grid-template-columns: 1fr; } }
+
+  /* ==========================================================================
+     6. HALLAZGOS — cards apiladas (sticky stacking)
+     ========================================================================== */
+  .hallazgos { background: var(--blanco); }
+  .hallazgos__head h2 { font-size: var(--size-xl); font-weight: 800; letter-spacing: -0.02em; max-width: 16ch; margin-top: 1rem; }
+  .stack { position: relative; margin-top: clamp(2rem, 5vw, 3rem); }
+  .stack__card {
+    position: sticky; top: 8vh; min-height: 60vh;
+    max-width: var(--max-w); margin: 0 auto 1.5rem;
+    border-radius: 24px; padding: clamp(2.2rem, 5vw, 4rem);
+    display: flex; flex-direction: column; justify-content: space-between;
+    box-shadow: 0 -18px 50px rgba(0,0,0,0.08);
+  }
+  .stack__phrase { font-size: clamp(1.9rem, 5vw, 3.6rem); font-weight: 800; letter-spacing: -0.025em; line-height: 1.08; max-width: 18ch; margin-top: 1.4rem; }
+  .stack__sub { font-size: var(--size-md); max-width: 42ch; opacity: 0.75; margin-top: 1rem; }
+
+  /* ==========================================================================
+     7. CONCLUSIONES — frases documentales secuenciales
+     ========================================================================== */
+  .conclusion { background: var(--negro); color: var(--blanco); }
+  .conclusion__lines {
+    display: flex; flex-direction: column; gap: clamp(2.5rem, 7vw, 5rem);
+    margin-top: clamp(2.5rem, 6vw, 4rem);
+  }
+  .conclusion__line {
+    font-size: clamp(1.7rem, 4.6vw, 3.4rem); font-weight: 700; letter-spacing: -0.02em;
+    max-width: 20ch;
+  }
+  .conclusion__line .accent { color: var(--verde); }
+
+  .closing {
+    padding: clamp(3rem, 7vw, 5rem) var(--gutter) clamp(2.5rem, 6vw, 4rem);
+    max-width: var(--max-w); margin: 0 auto;
+    display: flex; justify-content: space-between; align-items: flex-end; gap: 1.5rem; flex-wrap: wrap;
+    border-top: 1px solid var(--blanco-10);
+  }
+  .closing__mark { font-weight: 800; font-size: var(--size-md); }
+  .closing__meta { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--blanco-40); }
+
+  /* ==========================================================================
+     EXTRA — componentes añadidos para acomodar el contenido real
+     (reutilizan exclusivamente los tokens de marca ya definidos)
+     ========================================================================== */
+  .hero__desc {
+    margin-top: 1.1rem; max-width: 56ch; font-size: 1rem;
+    color: var(--blanco-40); font-weight: 400;
+  }
+  .hero__cta {
+    display: inline-flex; align-items: center; gap: 0.6em;
+    margin-top: clamp(2rem, 5vw, 3rem);
+    background: var(--verde); color: var(--negro);
+    padding: 0.95em 1.7em; border-radius: 100px;
+    font-weight: 800; font-size: 0.8rem;
+    text-transform: uppercase; letter-spacing: 0.06em;
+    text-decoration: none; width: fit-content;
+  }
+
+  ul.bullet-list {
+    list-style: none; margin: 1rem 0 0; padding: 0;
+    display: flex; flex-direction: column; gap: 0.65rem;
+  }
+  ul.bullet-list li {
+    position: relative; padding-left: 1.3rem;
+    font-size: var(--size-body); line-height: 1.45;
+  }
+  ul.bullet-list li::before {
+    content: ''; position: absolute; left: 0; top: 0.55em;
+    width: 6px; height: 6px; border-radius: 50%; background: var(--verde);
+  }
+  .ficha__mini ul.bullet-list li { font-size: 0.85rem; }
+
+  .reto__intro p + p { margin-top: 1.2rem; }
+
+  .timeline__step--single { grid-template-columns: 1fr; }
+
+  .ficha__mini { display: flex; flex-direction: column; }
+  .ficha__mini h3 {
+    font-size: 0.68rem; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.06em; color: var(--verde);
+  }
+
+  .escenario__sub { margin-top: clamp(2.5rem, 6vw, 4rem); }
+  .escenario__sub-title {
+    font-size: var(--size-md); font-weight: 800; letter-spacing: -0.01em;
+  }
+  .escenario__sub-title span { display:block; font-size:0.68rem; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color: var(--amarillo); margin-bottom:0.5rem; }
+
+  .escenario__stats {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 1rem; margin-top: 1.6rem;
+  }
+  .escenario__stats .annotation p { font-weight: 700; }
+  .escenario__stats .annotation .value-sub { font-weight: 500; font-size: 0.82rem; opacity: 0.7; margin-top: 0.3rem; }
+
+  .escenario__quote {
+    border-left: 3px solid var(--verde); padding-left: 1.2rem;
+    margin-top: 1.6rem; max-width: 60ch;
+  }
+  .escenario__quote p { font-size: 1.05rem; font-weight: 600; line-height: 1.4; color: var(--blanco); }
+  .escenario__quote p + p { margin-top: 0.5rem; }
+
+  .escenario__block { margin-top: 1.8rem; }
+  .escenario__block h4 {
+    font-size: 0.72rem; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.08em; color: var(--blanco-40);
+  }
+  .escenario__block ul.bullet-list li { color: var(--blanco); }
+
+  .escenario__change {
+    background: var(--blanco); color: var(--negro); border-radius: 14px;
+    padding: 1.3rem 1.5rem; margin-top: 1.8rem;
+    display: flex; flex-direction: column; gap: 0.5rem; max-width: 46ch;
+  }
+  .escenario__change .from { text-decoration: line-through; opacity: 0.45; font-weight: 600; }
+  .escenario__change .to { font-weight: 800; font-size: 1.05rem; }
+  .escenario__change .to::before { content: '→ '; color: var(--verde); }
+
+  .oportunidades { background: var(--gris); }
+  .oportunidades__head h2 {
+    font-size: var(--size-xl); font-weight: 800; letter-spacing: -0.02em;
+    max-width: 18ch; margin-top: 1rem;
+  }
+  .oportunidades__grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 1rem; margin-top: clamp(2rem, 5vw, 3rem);
+  }
+  .oportunidad-card {
+    background: var(--blanco); border: 1px solid var(--negro-08);
+    border-radius: 16px; padding: 1.5rem 1.6rem;
+  }
+  .oportunidad-card.alta { background: var(--negro); color: var(--blanco); border: none; }
+  .oportunidad-card__priority {
+    display: inline-block; font-size: 0.62rem; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.08em;
+    padding: 0.3em 0.75em; border-radius: 100px; margin-bottom: 0.9rem;
+  }
+  .oportunidad-card.alta .oportunidad-card__priority { background: var(--verde); color: var(--negro); }
+  .oportunidad-card.media .oportunidad-card__priority { background: var(--amarillo); color: var(--negro); }
+  .oportunidad-card__desc { font-size: 1.05rem; font-weight: 700; line-height: 1.32; }
+
+  /* ==========================================================================
+     REDUCED MOTION
+     ========================================================================== */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.001ms !important;
+      transition-duration: 0.001ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+</style>
+</head>
+<body>
+
+<div class="progress-bar" aria-hidden="true"><div class="progress-bar__fill" id="progressFill"></div></div>
+
+<nav class="nav" aria-label="Progreso del sitio">
+  <span class="nav__mark">Investigación UX</span>
+  <span class="nav__count" id="navSection">01 / 09</span>
+</nav>
+
+<main>
+
+  <!-- ================================================================ -->
+  <!-- 1. HERO -->
+  <!-- ================================================================ -->
+  <section class="hero" data-theme="dark">
+    <div class="hero__field" aria-hidden="true">
+      <div class="blob blob--verde"></div>
+      <div class="blob blob--amarillo"></div>
+    </div>
+    <div class="hero__content">
+      <p class="eyebrow">Investigación con Usuarios Sintéticos</p>
+      <h1 class="hero__title" data-reveal>Validación de los Flujos de Refinanciamiento en <span class="accent">SAC</span></h1>
+      <p class="hero__subtitle" data-reveal>Investigación con Usuarios Sintéticos</p>
+      <p class="hero__desc" data-reveal>Evaluamos si los nuevos flujos de refinanciamiento comunican de forma clara la situación del cliente y brindan a los asesores toda la información necesaria para comprender el proceso y explicarlo con confianza durante una venta.</p>
+      <a class="hero__cta" href="#reto">Comenzar investigación</a>
+      <span class="hero__scroll"><span class="hero__scroll-dot"></span>Desplázate</span>
+    </div>
+  </section>
+
+  <!-- ================================================================ -->
+  <!-- 2. EL RETO -->
+  <!-- ================================================================ -->
+  <section class="on-light" data-theme="light" id="reto">
+    <div class="section-inner editorial">
+      <div class="editorial__label" data-reveal>
+        <p class="eyebrow">El Reto</p>
+        <h2>El Reto</h2>
+      </div>
+      <div class="editorial__body reto__intro" data-reveal>
+        <p>Los asesores de Banco Azteca utilizan diariamente SAC para realizar ventas y atender clientes en tienda.</p>
+        <p>Cuando un cliente ya no cuenta con capacidad suficiente para realizar una compra, SAC propone distintas alternativas de refinanciamiento.</p>
+        <p>Esta investigación busca entender si dichas alternativas se comunican de forma clara para que el asesor pueda:</p>
+        <ul class="bullet-list">
+          <li>comprender rápidamente la situación del cliente</li>
+          <li>explicar con seguridad las opciones</li>
+          <li>responder dudas sin buscar apoyo adicional</li>
+          <li>continuar la venta con confianza</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================================================ -->
+  <!-- 4. METODOLOGÍA -->
+  <!-- ================================================================ -->
+  <section class="metodo" data-theme="dark">
+    <div class="section-inner">
+      <div class="metodo__intro" data-reveal>
+        <p class="eyebrow">Metodología</p>
+        <h2>Validación mediante Usuario Sintético</h2>
+        <p class="timeline__desc" style="margin-top:1rem; max-width:52ch;">Perfil utilizado: Josué Brian Santos Hernández — 26 años — Asesor Comercial Elektra.</p>
+      </div>
+      <div class="timeline">
+        <div class="timeline__track">
+          <div class="timeline__spine"><div class="timeline__spine-fill" id="spineFill"></div></div>
+
+          <div class="timeline__step timeline__step--single" data-step>
+            <div>
+              <p class="timeline__label">Fase 01</p>
+              <p class="timeline__title">Videos del flujo</p>
+            </div>
+          </div>
+
+          <div class="timeline__step timeline__step--single" data-step>
+            <div>
+              <p class="timeline__label">Fase 02</p>
+              <p class="timeline__title">Evaluación con Milo</p>
+            </div>
+          </div>
+
+          <div class="timeline__step timeline__step--single" data-step>
+            <div>
+              <p class="timeline__label">Fase 03</p>
+              <p class="timeline__title">Profundización mediante ChatGPT</p>
+            </div>
+          </div>
+
+          <div class="timeline__step timeline__step--single" data-step>
+            <div>
+              <p class="timeline__label">Fase 04</p>
+              <p class="timeline__title">Consolidación de hallazgos</p>
+            </div>
+          </div>
+
+          <div class="timeline__step timeline__step--single" data-step>
+            <div>
+              <p class="timeline__label">Fase 05</p>
+              <p class="timeline__title">Insights</p>
+            </div>
+          </div>
+
+          <div class="timeline__step timeline__step--single" data-step>
+            <div>
+              <p class="timeline__label">Fase 06</p>
+              <p class="timeline__title">Oportunidades de mejora</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================================================ -->
+  <!-- 5. USUARIO SINTÉTICO -->
+  <!-- ================================================================ -->
+  <section class="ficha" data-theme="light">
+    <div class="section-inner ficha__grid">
+      <div class="ficha__card" data-reveal>
+        <span class="ficha__tag">Usuario Sintético</span>
+        <p class="ficha__name">Josué Brian Santos Hernández</p>
+        <p class="ficha__role">Asesor Comercial Elektra</p>
+        <dl class="ficha__specs">
+          <div class="ficha__spec"><dt>Edad</dt><dd>26 años</dd></div>
+          <div class="ficha__spec"><dt>Rol</dt><dd>Asesor Comercial Elektra</dd></div>
+          <div class="ficha__spec"><dt>Habilidad digital</dt><dd>Media – Alta</dd></div>
+          <div class="ficha__spec"><dt>Tech Stack</dt><dd>SAC, Computadora, Android, WhatsApp, Google Chrome</dd></div>
+        </dl>
+      </div>
+      <div class="ficha__copy" data-reveal>
+        <p class="eyebrow">Conoce al Usuario Sintético</p>
+        <h2>Contexto</h2>
+        <p>Utiliza SAC durante la atención en tienda para consultar información, identificar oportunidades de venta y ofrecer alternativas cuando el cliente ya no cuenta con capacidad suficiente. Utiliza diariamente SAC para consultar clientes, realizar ventas y dar seguimiento.</p>
+        <div class="ficha__cards">
+          <div class="ficha__mini">
+            <h3>Personalidad</h3>
+            <ul class="bullet-list">
+              <li>Empático</li>
+              <li>Orientado a resultados</li>
+              <li>Aprende mediante la práctica</li>
+              <li>Busca soluciones rápidas</li>
+              <li>Quiere transmitir confianza al cliente</li>
+            </ul>
+          </div>
+          <div class="ficha__mini">
+            <h3>Frustraciones</h3>
+            <ul class="bullet-list">
+              <li>Información poco clara</li>
+              <li>Buscar información entre varias pantallas</li>
+              <li>Mensajes ambiguos</li>
+              <li>Lenguaje técnico</li>
+              <li>Información insuficiente</li>
+            </ul>
+          </div>
+          <div class="ficha__mini">
+            <h3>Metas</h3>
+            <ul class="bullet-list">
+              <li>Comprender rápidamente la situación</li>
+              <li>Explicar con seguridad</li>
+              <li>Cerrar la venta</li>
+              <li>Resolver dudas</li>
+              <li>Mantener buena experiencia del cliente</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <!-- CONTENIDO: reemplaza ficha (nombre, atributos) y las tres métricas -->
+    </div>
+  </section>
+
+  <!-- ================================================================ -->
+  <!-- 6. ESCENARIO 2 -->
+  <!-- ================================================================ -->
+  <section class="escenario" data-theme="dark">
+    <div class="section-inner">
+      <div class="escenario__head" data-reveal>
+        <p class="eyebrow">Escenario 02</p>
+        <h2>Escenario 2</h2>
+      </div>
+      <div class="escenario__frame">
+        <img src="escenario-2.gif" alt="Grabación de sesión — Escenario 2: Venta a préstamo en SAC" style="width:100%; height:100%; object-fit:cover;" />
+      </div>
+
+      <div class="escenario__sub">
+        <p class="escenario__sub-title"><span>Escenario 02</span>Hallazgos obtenidos con MILO</p>
+
+        <div class="escenario__stats">
+          <div class="annotation" data-reveal>
+            <span class="annotation__tag">Satisfacción</span>
+            <p>7/10</p>
+          </div>
+          <div class="annotation" data-reveal>
+            <span class="annotation__tag">Estado emocional</span>
+            <p>Confundido</p>
+          </div>
+          <div class="annotation" data-reveal>
+            <span class="annotation__tag">Fatiga cognitiva</span>
+            <p>Moderada</p>
+          </div>
+          <div class="annotation" data-reveal>
+            <span class="annotation__tag">Mayor fricción</span>
+            <p>"Capacidad de pago insuficiente"</p>
+            <p class="value-sub">Porque utiliza un lenguaje técnico.</p>
+          </div>
+        </div>
+
+        <div class="escenario__quote">
+          <p class="eyebrow" style="color:var(--amarillo);">Primera impresión</p>
+          <p>La cantidad de información resulta abrumadora.</p>
+          <p>Necesita comprender perfectamente el flujo antes de explicarlo.</p>
+        </div>
+
+        <div class="escenario__block">
+          <h4>Hallazgos</h4>
+          <ul class="bullet-list">
+            <li>entiende que el cliente no tiene capacidad suficiente</li>
+            <li>identifica que existe una propuesta de refinanciamiento</li>
+            <li>el lenguaje resulta técnico</li>
+            <li>necesita más contexto</li>
+            <li>el popup no explica suficientemente la situación</li>
+            <li>no entiende qué ocurre al seleccionar "Ahora no"</li>
+            <li>necesita un resumen de opciones</li>
+          </ul>
+        </div>
+
+        <div class="escenario__block">
+          <h4>Lo que funcionó</h4>
+          <p style="margin-top:0.6rem;">Mostrar opciones de refinanciamiento sin salir del flujo.</p>
+        </div>
+
+        <div class="escenario__block">
+          <h4>Recomendación</h4>
+          <ul class="bullet-list">
+            <li>Simplificar el lenguaje.</li>
+            <li>Agregar mayor contexto.</li>
+            <li>Agregar guías visuales.</li>
+          </ul>
+        </div>
+
+        <div class="escenario__change" data-reveal>
+          <span class="from">"Capacidad de pago insuficiente"</span>
+          <span class="to">"No puedes pagar con tu límite actual"</span>
+        </div>
+      </div>
+
+      <div class="escenario__sub">
+        <p class="escenario__sub-title"><span>Escenario 02</span>Profundización realizada con ChatGPT</p>
+
+        <div class="escenario__quote">
+          <p>El flujo comunica correctamente el objetivo general.</p>
+          <p>Sin embargo el asesor necesita información adicional para explicar la propuesta.</p>
+        </div>
+
+        <div class="escenario__block">
+          <h4>Información faltante</h4>
+          <ul class="bullet-list">
+            <li>por qué fueron elegidos esos créditos</li>
+            <li>cuánto aumenta el plazo</li>
+            <li>cuánto pagará finalmente</li>
+            <li>intereses</li>
+            <li>costos adicionales</li>
+            <li>qué cambia exactamente</li>
+            <li>por qué el nuevo pago queda así</li>
+          </ul>
+        </div>
+
+        <div class="escenario__quote" data-reveal>
+          <p class="eyebrow" style="color:var(--amarillo);">Insight</p>
+          <p>El asesor entiende qué hace el sistema.</p>
+          <p>Pero no tiene argumentos para justificar la propuesta frente al cliente.</p>
+          <p>El problema no es navegar.</p>
+          <p>Es explicar.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================================================ -->
+  <!-- 7. ESCENARIO 3 -->
+  <!-- ================================================================ -->
+  <section class="escenario" data-theme="dark">
+    <div class="section-inner">
+      <div class="escenario__head" data-reveal>
+        <p class="eyebrow">Escenario 03</p>
+        <h2>Escenario 3</h2>
+      </div>
+      <div class="escenario__frame">
+        <img src="escenario-3.gif" alt="Grabación de sesión — Escenario 3: Venta a préstamo en SAC" style="width:100%; height:100%; object-fit:cover;" />
+      </div>
+
+      <div class="escenario__sub">
+        <p class="escenario__sub-title"><span>Escenario 03</span>Hallazgos obtenidos con MILO</p>
+
+        <div class="escenario__stats">
+          <div class="annotation" data-reveal>
+            <span class="annotation__tag">Satisfacción</span>
+            <p>7/10</p>
+          </div>
+          <div class="annotation" data-reveal>
+            <span class="annotation__tag">Estado</span>
+            <p>Confundido</p>
+          </div>
+          <div class="annotation" data-reveal>
+            <span class="annotation__tag">Fatiga</span>
+            <p>Moderada</p>
+          </div>
+          <div class="annotation" data-reveal>
+            <span class="annotation__tag">Mayor fricción</span>
+            <p>"Refinanciamiento"</p>
+            <p class="value-sub">Sugiere: "Nueva opción de pago"</p>
+          </div>
+        </div>
+
+        <div class="escenario__quote">
+          <p class="eyebrow" style="color:var(--amarillo);">Primera impresión</p>
+          <p>El usuario percibe demasiada información.</p>
+          <p>Necesita analizar cuidadosamente antes de explicar.</p>
+        </div>
+
+        <div class="escenario__block">
+          <h4>Hallazgos</h4>
+          <ul class="bullet-list">
+            <li>identifica dos alternativas</li>
+            <li>no sabe cuál recomendar</li>
+            <li>desconoce las consecuencias</li>
+            <li>refinanciamiento resulta técnico</li>
+            <li>necesita ejemplos</li>
+          </ul>
+        </div>
+
+        <div class="escenario__block">
+          <h4>Lo positivo</h4>
+          <p style="margin-top:0.6rem;">El sistema ofrece varias alternativas.</p>
+        </div>
+
+        <div class="escenario__block">
+          <h4>Recomendación</h4>
+          <ul class="bullet-list">
+            <li>Comparar mejor las opciones.</li>
+            <li>Mostrar guía paso a paso.</li>
+            <li>Utilizar lenguaje cotidiano.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="escenario__sub">
+        <p class="escenario__sub-title"><span>Escenario 03</span>Profundización ChatGPT</p>
+
+        <div class="escenario__quote">
+          <p>El escenario representa una mejora respecto al escenario 2.</p>
+          <p>Ahora existen dos alternativas.</p>
+          <p>Sin embargo el asesor continúa sin información suficiente para recomendar una.</p>
+        </div>
+
+        <div class="escenario__block">
+          <h4>Información faltante</h4>
+          <ul class="bullet-list">
+            <li>ventajas de cada opción</li>
+            <li>desventajas</li>
+            <li>plazo</li>
+            <li>intereses</li>
+            <li>compras afectadas</li>
+            <li>por qué una aparece seleccionada</li>
+          </ul>
+        </div>
+
+        <div class="escenario__quote" data-reveal>
+          <p class="eyebrow" style="color:var(--amarillo);">Insight</p>
+          <p>El sistema comunica qué opciones existen.</p>
+          <p>Pero no ayuda al asesor a decidir cuál conviene.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================================================ -->
+  <!-- 8. HALLAZGOS -->
+  <!-- ================================================================ -->
+  <section class="hallazgos" data-theme="light">
+    <div class="section-inner">
+      <div class="hallazgos__head" data-reveal>
+        <p class="eyebrow">Hallazgos</p>
+        <h2>Hallazgos Consolidados</h2>
+      </div>
+      <div class="stack">
+        <div class="stack__card" style="background: var(--negro); color: var(--blanco);">
+          <p class="eyebrow" style="color:var(--amarillo);">Hallazgo 01</p>
+          <p class="stack__phrase">Los asesores comprenden el objetivo general del flujo.</p>
+        </div>
+        <div class="stack__card" style="background: var(--amarillo); color: var(--negro);">
+          <p class="eyebrow" style="color:var(--negro); opacity:.6;">Hallazgo 02</p>
+          <p class="stack__phrase">La mayor dificultad es explicar la propuesta.</p>
+        </div>
+        <div class="stack__card" style="background: var(--verde); color: var(--negro);">
+          <p class="eyebrow" style="color:var(--negro); opacity:.6;">Hallazgo 03</p>
+          <p class="stack__phrase">El lenguaje financiero genera fricción.</p>
+        </div>
+        <div class="stack__card" style="background: var(--blanco); color: var(--negro); border: 1px solid var(--negro-08);">
+          <p class="eyebrow">Hallazgo 04</p>
+          <p class="stack__phrase">Hace falta contexto. No solamente datos.</p>
+        </div>
+        <div class="stack__card" style="background: var(--negro); color: var(--blanco);">
+          <p class="eyebrow" style="color:var(--amarillo);">Hallazgo 05</p>
+          <p class="stack__phrase">Los asesores necesitan argumentos para responder preguntas del cliente.</p>
+        </div>
+        <div class="stack__card" style="background: var(--amarillo); color: var(--negro);">
+          <p class="eyebrow" style="color:var(--negro); opacity:.6;">Hallazgo 06</p>
+          <p class="stack__phrase">Los resúmenes visuales acelerarían la comprensión.</p>
+        </div>
+        <div class="stack__card" style="background: var(--verde); color: var(--negro);">
+          <p class="eyebrow" style="color:var(--negro); opacity:.6;">Hallazgo 07</p>
+          <p class="stack__phrase">Comparar opciones facilitaría la decisión.</p>
+        </div>
+        <div class="stack__card" style="background: var(--blanco); color: var(--negro); border: 1px solid var(--negro-08);">
+          <p class="eyebrow">Hallazgo 08</p>
+          <p class="stack__phrase">El flujo debe explicar el motivo detrás de cada recomendación.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================================================ -->
+  <!-- 8b. OPORTUNIDADES DE DISEÑO -->
+  <!-- ================================================================ -->
+  <section class="oportunidades" data-theme="light">
+    <div class="section-inner">
+      <div class="oportunidades__head" data-reveal>
+        <p class="eyebrow">Oportunidades</p>
+        <h2>Oportunidades de Diseño</h2>
+      </div>
+      <div class="oportunidades__grid">
+        <div class="oportunidad-card alta" data-reveal>
+          <span class="oportunidad-card__priority">Alta</span>
+          <p class="oportunidad-card__desc">Explicar por qué el sistema propone el refinanciamiento.</p>
+        </div>
+        <div class="oportunidad-card alta" data-reveal>
+          <span class="oportunidad-card__priority">Alta</span>
+          <p class="oportunidad-card__desc">Mostrar antes vs después.</p>
+        </div>
+        <div class="oportunidad-card alta" data-reveal>
+          <span class="oportunidad-card__priority">Alta</span>
+          <p class="oportunidad-card__desc">Comparar visualmente las alternativas.</p>
+        </div>
+        <div class="oportunidad-card alta" data-reveal>
+          <span class="oportunidad-card__priority">Alta</span>
+          <p class="oportunidad-card__desc">Explicar impacto en plazo e intereses.</p>
+        </div>
+        <div class="oportunidad-card media" data-reveal>
+          <span class="oportunidad-card__priority">Media</span>
+          <p class="oportunidad-card__desc">Utilizar lenguaje cotidiano.</p>
+        </div>
+        <div class="oportunidad-card media" data-reveal>
+          <span class="oportunidad-card__priority">Media</span>
+          <p class="oportunidad-card__desc">Mostrar beneficios de cada alternativa.</p>
+        </div>
+        <div class="oportunidad-card media" data-reveal>
+          <span class="oportunidad-card__priority">Media</span>
+          <p class="oportunidad-card__desc">Agregar un resumen final antes del pago.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================================================ -->
+  <!-- 9. CONCLUSIONES -->
+  <!-- ================================================================ -->
+  <section class="conclusion" data-theme="dark">
+    <div class="section-inner">
+      <p class="eyebrow">Conclusión</p>
+      <div class="conclusion__lines">
+        <p class="conclusion__line" data-reveal>La investigación demuestra que los asesores comprenden el funcionamiento general del refinanciamiento.</p>
+        <p class="conclusion__line" data-reveal>Sin embargo, todavía carecen del contexto necesario para comunicar la propuesta con seguridad.</p>
+        <p class="conclusion__line" data-reveal>La oportunidad no consiste en agregar más pantallas.</p>
+        <p class="conclusion__line" data-reveal>La oportunidad consiste en <span class="accent">ayudar al asesor a explicar</span> las decisiones del sistema.</p>
+        <p class="conclusion__line" data-reveal>Ese cambio fortalecería la confianza durante la venta y mejoraría la experiencia del cliente.</p>
+      </div>
+    </div>
+  </section>
+
+  <footer class="closing on-dark">
+    <p class="closing__mark">Investigación UX — Banco Azteca</p>
+    <p class="closing__meta">Validación de los Flujos de Refinanciamiento en SAC</p>
+  </footer>
+
+</main>
+
+<!-- CDN — únicamente GSAP y ScrollTrigger -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ------------------------------------------------------------------
+     Todo el contenido ya es visible por CSS antes de esta línea.
+     Lo siguiente es progressive enhancement: si GSAP no carga,
+     el sitio se queda tal cual, completo y legible.
+     ------------------------------------------------------------------ */
+  var gsapReady = (typeof window.gsap !== 'undefined' && typeof window.ScrollTrigger !== 'undefined');
+  var prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  if (gsapReady) { gsap.registerPlugin(ScrollTrigger); }
+
+  /* ------------------------------------------------------------------
+     1. Barra de progreso + sección activa + tema oscuro/claro
+     ------------------------------------------------------------------ */
+  var progressFill = document.getElementById('progressFill');
+  var navSection = document.getElementById('navSection');
+  var sections = Array.prototype.slice.call(document.querySelectorAll('main > section'));
+
+  function updateChrome() {
+    var doc = document.documentElement;
+    var scrollTop = doc.scrollTop || document.body.scrollTop;
+    var height = doc.scrollHeight - doc.clientHeight;
+    var pct = height > 0 ? (scrollTop / height) * 100 : 0;
+    if (progressFill) progressFill.style.width = pct + '%';
+
+    var activeIndex = 0;
+    sections.forEach(function (sec, i) {
+      var rect = sec.getBoundingClientRect();
+      if (rect.top <= window.innerHeight * 0.5) activeIndex = i;
+    });
+    if (navSection) {
+      var total = sections.length;
+      navSection.textContent = String(activeIndex + 1).padStart(2, '0') + ' / ' + String(total).padStart(2, '0');
+    }
+    var current = sections[activeIndex];
+    if (current) {
+      document.body.classList.toggle('on-dark', current.getAttribute('data-theme') === 'dark');
+    }
+  }
+  window.addEventListener('scroll', updateChrome, { passive: true });
+  updateChrome();
+
+  /* ------------------------------------------------------------------
+     2. Metodología — la barra de la línea de tiempo se llena con el scroll.
+     Estado inicial ya visible (spine visible, fill en 0% pero la traza
+     completa siempre está ahí); esto NO oculta contenido, solo acompaña.
+     ------------------------------------------------------------------ */
+  if (gsapReady) {
+    var track = document.querySelector('.timeline__track');
+    var spineFill = document.getElementById('spineFill');
+    if (track && spineFill) {
+      if (!prefersReduced) {
+        gsap.to(spineFill, {
+          height: '100%',
+          ease: 'none',
+          scrollTrigger: { trigger: track, start: 'top 60%', end: 'bottom 60%', scrub: 0.3 }
+        });
+      } else {
+        spineFill.style.height = '100%';
+      }
+    }
+    document.querySelectorAll('.timeline__step').forEach(function (step) {
+      ScrollTrigger.create({
+        trigger: step, start: 'top 65%', end: 'bottom 65%',
+        onEnter: function () { step.classList.add('is-active'); },
+        onEnterBack: function () { step.classList.add('is-active'); },
+        onLeaveBack: function () { step.classList.remove('is-active'); }
+      });
+    });
+  }
+
+  /* ------------------------------------------------------------------
+     3. Reveals genéricos — SOLO transform (nunca opacity/visibility/display).
+     El elemento ya es 100% visible en el layout; gsap.from únicamente
+     lo desplaza unos px y lo regresa a su posición natural al hacer scroll.
+     Si GSAP no carga, este bloque nunca se ejecuta y el elemento se queda
+     tal cual está en su posición final normal.
+     ------------------------------------------------------------------ */
+  if (gsapReady && !prefersReduced) {
+    document.querySelectorAll('[data-reveal]').forEach(function (el) {
+      gsap.from(el, {
+        y: 24,
+        duration: 0.9,
+        ease: 'power2.out',
+        scrollTrigger: { trigger: el, start: 'top 90%' }
+      });
+    });
+  }
+
+  /* ------------------------------------------------------------------
+     4. Hallazgos — stacking sutil: la card siguiente empuja visualmente
+     a la anterior (escala/oscurece un poco), sin ocultarla nunca del todo.
+     ------------------------------------------------------------------ */
+  if (gsapReady && !prefersReduced) {
+    var cards = gsap.utils.toArray('.stack__card');
+    cards.forEach(function (card, i) {
+      if (i === cards.length - 1) return;
+      ScrollTrigger.create({
+        trigger: cards[i + 1],
+        start: 'top bottom',
+        end: 'top top',
+        scrub: true,
+        onUpdate: function (self) {
+          gsap.set(card, {
+            scale: gsap.utils.interpolate(1, 0.95, self.progress),
+            filter: 'brightness(' + gsap.utils.interpolate(1, 0.75, self.progress) + ')'
+          });
+        }
+      });
+    });
+  }
+
+  /* ------------------------------------------------------------------
+     5. Recalcular medidas cuando todo termine de cargar
+     ------------------------------------------------------------------ */
+  window.addEventListener('load', function () {
+    if (gsapReady) ScrollTrigger.refresh();
+  });
+})();
+</script>
+</body>
+</html>
